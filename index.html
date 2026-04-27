@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>三级分类筛选（完整联动版）</title>
+
+<style>
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  background: #f5f5f5;
+  font-family: "PingFang SC", Arial, sans-serif;
+}
+
+.container {
+  width: 750px;
+  margin: 0 auto;
+  background: #fff;
+  min-height: 100vh;
+}
+
+.filter-box {
+  display: flex;
+  height: 900px;
+}
+
+.col {
+  overflow-y: auto;
+  border-right: 1px solid #eee;
+}
+
+.level1 {
+  width: 180px;
+  background: #f7f7f7;
+}
+
+.level2 {
+  width: 250px;
+  background: #fff;
+}
+
+.level3 {
+  flex: 1;
+  background: #fff;
+  border-right: none;
+}
+
+/* 默认未选中 */
+.item {
+  height: 96px;
+  padding: 0 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 28px;
+  color: #999999;
+  font-weight: 400;
+  cursor: pointer;
+  position: relative;
+}
+
+/* 当前所在层级 */
+.item.active {
+  background: #fff;
+  color: #333333;
+  font-weight: 600;
+}
+
+/* 勾选状态 */
+.item.selected {
+  color: #333333;
+  font-weight: 600;
+}
+
+.item.active::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 32px;
+  width: 6px;
+  height: 32px;
+  background: #ff8a00;
+  border-radius: 4px;
+}
+
+.arrow {
+  font-size: 30px;
+  color: #999999;
+}
+
+.check {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 2px solid #ddd;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+.item.selected .check {
+  background: #ff8a00;
+  border-color: #ff8a00;
+  color: #fff;
+}
+
+.item.selected .check::after {
+  content: "✓";
+}
+
+.footer {
+  height: 120px;
+  padding: 20px 30px;
+  display: flex;
+  gap: 20px;
+  border-top: 1px solid #eee;
+}
+
+.btn {
+  flex: 1;
+  border: none;
+  border-radius: 44px;
+  font-size: 28px;
+  cursor: pointer;
+}
+
+.reset-btn {
+  background: #fff;
+  border: 1px solid #ddd;
+  color: #666;
+}
+
+.confirm-btn {
+  background: #ff8a00;
+  color: #fff;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+  <div class="filter-box">
+    <div class="col level1" id="level1"></div>
+    <div class="col level2" id="level2"></div>
+    <div class="col level3" id="level3"></div>
+  </div>
+
+  <div class="footer">
+    <button class="btn reset-btn" onclick="resetSelect()">重置</button>
+    <button class="btn confirm-btn" onclick="confirmSelect()">确定</button>
+  </div>
+
+</div>
+
+<script>
+const data = [
+  {
+    name: "全部",
+    children: [
+      {
+        name: "全部品类",
+        children: ["全部三级分类"]
+      }
+    ]
+  },
+
+  {
+    name: "定量",
+    children: [
+      {
+        name: "全部定量",
+        children: ["全部定量"]
+      },
+      {
+        name: "饮料",
+        children: ["全部饮料", "碳酸饮料", "果汁饮料", "茶饮料"]
+      },
+      {
+        name: "方便食品",
+        children: ["全部方便食品", "方便面", "自热食品"]
+      }
+    ]
+  },
+
+  {
+    name: "散称",
+    children: [
+      {
+        name: "全部散称",
+        children: ["全部散称"]
+      },
+      {
+        name: "散称果冻",
+        children: ["全部散称果冻", "果冻杯", "果冻条", "蒟蒻果冻"]
+      },
+      {
+        name: "散称饼干",
+        children: ["全部散称饼干", "曲奇", "威化"]
+      }
+    ]
+  },
+
+  {
+    name: "低温冷藏",
+    children: [
+      {
+        name: "全部低温冷藏",
+        children: ["全部低温冷藏"]
+      },
+      {
+        name: "酸奶",
+        children: ["全部酸奶", "低糖酸奶", "果粒酸奶"]
+      }
+    ]
+  }
+];
+
+let activeLevel1 = 0;
+let activeLevel2 = 0;
+let selected = new Set();
+
+function buildKey(l1, l2, name) {
+  return `${l1.name}-${l2.name}-${name}`;
+}
+
+function getCurrentLevel1() {
+  return data[activeLevel1];
+}
+
+function getCurrentLevel2() {
+  return data[activeLevel1].children[activeLevel2];
+}
+
+function getThirdKeys(l1, l2) {
+  return l2.children.map(name => buildKey(l1, l2, name));
+}
+
+function getAllSecondLevelAllKeys(l1) {
+  return l1.children.map(l2 => {
+    return buildKey(l1, l2, l2.children[0]);
+  });
+}
+
+function getAllLevel1Keys(l1) {
+  let arr = [];
+
+  l1.children.forEach(l2 => {
+    l2.children.forEach(name => {
+      arr.push(buildKey(l1, l2, name));
+    });
+  });
+
+  return arr;
+}
+
+function render() {
+  renderLevel1();
+  renderLevel2();
+  renderLevel3();
+}
+
+function renderLevel1() {
+  const box = document.getElementById("level1");
+
+  box.innerHTML = data.map((item, index) => `
+    <div
+      class="item ${index === activeLevel1 ? 'active' : ''}"
+      onclick="changeLevel1(${index})"
+    >
+      <span>${item.name}</span>
+    </div>
+  `).join("");
+}
+
+function renderLevel2() {
+  const box = document.getElementById("level2");
+  const list = getCurrentLevel1().children;
+
+  box.innerHTML = list.map((item, index) => `
+    <div
+      class="item ${index === activeLevel2 ? 'active' : ''}"
+      onclick="changeLevel2(${index})"
+    >
+      <span>${item.name}</span>
+      <span class="arrow">›</span>
+    </div>
+  `).join("");
+}
+
+function renderLevel3() {
+  const box = document.getElementById("level3");
+  const l1 = getCurrentLevel1();
+  const l2 = getCurrentLevel2();
+
+  box.innerHTML = l2.children.map(name => {
+    const key = buildKey(l1, l2, name);
+    const isSelected = selected.has(key);
+
+    return `
+      <div
+        class="item ${isSelected ? 'selected' : ''}"
+        onclick="toggleSelect('${name}')"
+      >
+        <span>${name}</span>
+        <div class="check"></div>
+      </div>
+    `;
+  }).join("");
+}
+
+function changeLevel1(index) {
+  activeLevel1 = index;
+  activeLevel2 = 0;
+  render();
+}
+
+function changeLevel2(index) {
+  activeLevel2 = index;
+  render();
+}
+
+function toggleSelect(name) {
+  const l1 = getCurrentLevel1();
+  const l2 = getCurrentLevel2();
+
+  const currentThirdKeys = getThirdKeys(l1, l2);
+  const currentAllKey = currentThirdKeys[0];
+  const currentKey = buildKey(l1, l2, name);
+
+  const isFirstSecond = activeLevel2 === 0;
+  const isAll = name.startsWith("全部");
+
+  /* 点击一级全部（全部散称） */
+  if (isFirstSecond && isAll) {
+    const allKeys = getAllLevel1Keys(l1);
+    const allSelected = allKeys.every(k => selected.has(k));
+
+    if (allSelected) {
+      allKeys.forEach(k => selected.delete(k));
+    } else {
+      allKeys.forEach(k => selected.add(k));
+    }
+
+    render();
+    return;
+  }
+
+  /* 点击二级全部（全部散称果冻） */
+  if (isAll) {
+    const allSelected = currentThirdKeys.every(k => selected.has(k));
+
+    if (allSelected) {
+      currentThirdKeys.forEach(k => selected.delete(k));
+    } else {
+      currentThirdKeys.forEach(k => selected.add(k));
+    }
+
+    syncLevel1AllStatus(l1);
+    render();
+    return;
+  }
+
+  /* 点击普通三级 */
+  if (selected.has(currentKey)) {
+    selected.delete(currentKey);
+    selected.delete(currentAllKey);
+  } else {
+    selected.add(currentKey);
+
+    const normalKeys = currentThirdKeys.slice(1);
+    const allNormalSelected = normalKeys.every(k => selected.has(k));
+
+    if (allNormalSelected) {
+      selected.add(currentAllKey);
+    }
+  }
+
+  syncLevel1AllStatus(l1);
+  render();
+}
+
+function syncLevel1AllStatus(l1) {
+  const firstL2 = l1.children[0];
+  const level1AllKey = buildKey(l1, firstL2, firstL2.children[0]);
+
+  const secondAllKeys = getAllSecondLevelAllKeys(l1).slice(1);
+  const allSelected = secondAllKeys.every(k => selected.has(k));
+
+  if (allSelected) {
+    selected.add(level1AllKey);
+  } else {
+    selected.delete(level1AllKey);
+  }
+}
+
+function resetSelect() {
+  selected.clear();
+  render();
+}
+
+function confirmSelect() {
+  const result = Array.from(selected);
+
+  if (!result.length) {
+    alert("未选择分类");
+    return;
+  }
+
+  alert(result.join("\n"));
+}
+
+render();
+</script>
+
+</body>
+</html>
